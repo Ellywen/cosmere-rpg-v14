@@ -9,7 +9,7 @@ Alternatively, you can install it manually by following these instructions:
 **Manual installation**
 1. In Foundry VTT, go to **Game Systems** > **Install System**.
 2. Paste the following URL in the **Manifest URL** field:  
-   `https://raw.githubusercontent.com/the-metalworks/cosmere-rpg/main/src/system.json`
+   `https://raw.githubusercontent.com/Ellywen/cosmere-rpg-v14/main/src/system.json`
 3. Click **Install**.
 
 ## Feature requests and bug reports
