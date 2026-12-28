@@ -113,7 +113,7 @@ export function getOwnershipVisibility(): visibilitySettings {
     const savedVisibility = game.settings.get(
         SYSTEM_ID,
         SETTINGS.LIMITED_VISIBILITY,
-    ) as visibilitySettings;
+    );
 
     // Merges all settings with default settings, letting default override.
     // This is because if we ever add more settings, the data model gets updated properly
@@ -190,7 +190,9 @@ export class OwnershipVisibilityMenu extends HandlebarsApplicationMixin(
         form: HTMLFormElement,
         formData: foundry.applications.ux.FormDataExtended,
     ) {
-        const visibility = foundry.utils.expandObject(formData.object);
+        const visibility = foundry.utils.expandObject(
+            formData.object,
+        ) as unknown as visibilitySettings;
 
         await game.settings.set(
             SYSTEM_ID,

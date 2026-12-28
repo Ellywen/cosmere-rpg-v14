@@ -103,12 +103,15 @@ export class NodePrerequisiteItemListComponent extends DragDropComponentMixin(
         if (data.type !== 'Item') return;
 
         // Get document
-        const item = (await fromUuid(data.uuid))! as unknown as
+        const item = (await fromUuid(data.uuid)) as unknown as
+            | null
             | AncestryItem
             | CultureItem
             | GoalItem
             | PowerItem
             | TalentItem;
+
+        if (!item?.uuid) return;
 
         // Check if document is the correct type for the prerequisite rule
         switch (this.params?.type) {
@@ -186,7 +189,7 @@ export class NodePrerequisiteItemListComponent extends DragDropComponentMixin(
         // Enrich links
         const enrichedLinks = await Promise.all(
             contentLinks.map((link) =>
-                foundry.applications.ux.TextEditor.implementation.implementation.enrichHTML(
+                foundry.applications.ux.TextEditor.implementation.enrichHTML(
                     link,
                 ),
             ),

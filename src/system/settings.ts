@@ -101,17 +101,17 @@ type SystemSettingsConfig = Record<
     Record<
         `${typeof SYSTEM_ID}.${typeof SETTINGS.MEASUREMENT_UNIT_SYSTEM}`,
         UnitSystem
-    > & 
-    Record<
-        `${typeof SYSTEM_ID}.${typeof SETTINGS.OWNERSHIP_VISIBILITY_MENU}`,
-        OwnershipVisibilityMenu
-    > & 
+    > &
     Record<
         `${typeof SYSTEM_ID}.${typeof SETTINGS.LIMITED_VISIBILITY}`,
-        object
+        { limited: (typeof defaultSheetVisibility)['limited'] }
     >;
 
-type SystemSettingKey = (typeof SETTINGS)[keyof typeof SETTINGS];
+// The menu opens an application and does not store a setting of its own.
+type SystemSettingKey = Exclude<
+    (typeof SETTINGS)[keyof typeof SETTINGS],
+    typeof SETTINGS.OWNERSHIP_VISIBILITY_MENU
+>;
 
 export const enum TargetingOptions {
     SelectedOnly = 0,
@@ -242,6 +242,7 @@ export function registerSystemSettings() {
         hint: game.i18n.localize(`SETTINGS.${SETTINGS.APPLY_BUTTONS_TO}.hint`),
         scope: 'client',
         config: true,
+        type: Number,
         default: TargetingOptions.SelectedOnly,
         requiresReload: true,
         choices: {
@@ -379,6 +380,7 @@ export function registerDeferredSettings() {
         scope: 'world',
         config: false,
         requiresReload: true,
+        type: Object,
         default: defaultSheetVisibility,
     });
 }
@@ -499,7 +501,6 @@ export function getSystemKeybinding(keybindingKey: string) {
 }
 
 declare module '@league-of-foundry-developers/foundry-vtt-types/configuration' {
-    interface SettingConfig extends SystemSettingsConfig {
-        'core.collectionSortingModes': Record<string, string>;
-    }
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+    interface SettingConfig extends SystemSettingsConfig {}
 }

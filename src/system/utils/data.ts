@@ -81,8 +81,8 @@ export function getObjectChanges(original: object, updated: object): AnyObject {
                 });
 
             return removalDepth === -1
-                ? `-=${keyParts[0]}`
-                : `${keyParts.slice(0, -removalDepth).join('.')}.-=${keyParts.at(-removalDepth)}`;
+                ? keyParts[0]
+                : `${keyParts.slice(0, -removalDepth).join('.')}.${keyParts.at(-removalDepth)}`;
         })
         .filter((v, i, self) => self.indexOf(v) === i);
 
@@ -96,7 +96,7 @@ export function getObjectChanges(original: object, updated: object): AnyObject {
 
     // Add removed keys
     removedKeys.forEach((key) => {
-        changes[key] = null;
+        changes[key] = new foundry.data.operators.ForcedDeletion();
     });
 
     return foundry.utils.expandObject(changes) as AnyObject;
@@ -107,7 +107,7 @@ export function getObjectChanges(original: object, updated: object): AnyObject {
  */
 function getCollectionForDocumentType(
     documentType: string,
-): WorldCollection<foundry.abstract.Document.WorldType, string> {
+): WorldCollection<foundry.abstract.Document.WorldType> {
     const collection = game.collections?.get(documentType);
     if (!collection) {
         throw new Error(`Failed to retrieve "${documentType}" collection`);
@@ -119,13 +119,13 @@ function getCollectionForDocumentType(
 export async function getRawDocumentSources<
     T extends RawDocumentData = RawDocumentData,
 >(documentType: string, packID?: string): Promise<T[]> {
-    const operation: foundry.abstract.types.DatabaseGetOperation = {
+    const operation = {
         query: {},
-    };
+    } as foundry.abstract.types.DatabaseGetOperation;
     if (packID) operation.pack = packID;
 
     // NOTE: Use any type here as it keeps resolving to ManageCompendiumRequest instead of DocumentSocketRequest
-    const { result } = await foundry.helpers.SocketInterface.dispatch(
+    const { result } = (await foundry.helpers.SocketInterface.dispatch(
         'modifyDocument',
         {
             type: documentType,
@@ -133,7 +133,7 @@ export async function getRawDocumentSources<
             action: 'get',
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any,
-    );
+    )) as { result?: unknown[] };
 
     return (result as T[] | undefined) ?? [];
 }

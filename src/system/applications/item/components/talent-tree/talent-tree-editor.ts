@@ -183,7 +183,7 @@ export class TalentTreeEditorComponent extends TalentTreeViewComponent {
             type: TalentTree.Node.Type.Talent,
             position: dropPos,
             talentId: item.system.id,
-            uuid: item.uuid,
+            uuid: item.uuid!,
             size: {
                 width: GRID_SIZE,
                 height: GRID_SIZE,
@@ -202,7 +202,7 @@ export class TalentTreeEditorComponent extends TalentTreeViewComponent {
             .map((node) => node.uuid);
 
         // Ensure the item isn't already present in the tree
-        if (treeUuids.includes(item.uuid)) {
+        if (treeUuids.includes(item.uuid!)) {
             return ui.notifications.warn(
                 game.i18n.format('GENERIC.Warning.ItemAlreadyInTree', {
                     itemId: item.uuid,
@@ -225,7 +225,7 @@ export class TalentTreeEditorComponent extends TalentTreeViewComponent {
             id: foundry.utils.randomID(),
             type: TalentTree.Node.Type.Tree,
             position: dropPos,
-            uuid: item.uuid,
+            uuid: item.uuid!,
         };
 
         // Add node to tree

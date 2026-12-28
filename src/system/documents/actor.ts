@@ -168,18 +168,13 @@ export type CosmereActorRollData<
 const SINGLETON_ITEM_TYPES = [ItemType.Ancestry];
 
 abstract class _Actor<
-    out SubType extends Actor.SubType,
+    out SubType extends ActorType | 'base',
 > extends Actor<SubType> {
     declare system: Actor.SystemOfType<SubType>;
-
-    declare items: foundry.abstract.EmbeddedCollection<
-        CosmereItem,
-        CosmereActor
-    >;
 }
 
 export class CosmereActor<
-    out SubType extends Actor.SubType = Actor.SubType,
+    out SubType extends ActorType | 'base' = ActorType | 'base',
 > extends _Actor<SubType> {
     /* --- Statics --- */
 
@@ -321,7 +316,9 @@ export class CosmereActor<
 
     public prepareDerivedData() {
         super.prepareDerivedData();
-        this.applyActiveEffects();
+        // NOTE: Since Foundry v14 effects are applied in phases. Core applies the
+        // "final" phase after this method completes (in prepareData).
+        this.applyActiveEffects('initial');
 
         if (this.type !== 'base') this.system.prepareSecondaryDerivedData();
     }
@@ -329,7 +326,7 @@ export class CosmereActor<
     public override async _preCreate(
         data: Actor.CreateData,
         options: Actor.Database.PreCreateOptions,
-        user: User,
+        user: User.Stored,
     ): Promise<boolean | void> {
         if ((await super._preCreate(data, options, user)) === false)
             return false;
@@ -448,9 +445,7 @@ export class CosmereActor<
         EmbeddedName extends Actor.Embedded.Name,
     >(
         embeddedName: EmbeddedName,
-        data:
-            | foundry.abstract.Document.CreateDataForName<EmbeddedName>[]
-            | undefined,
+        data: foundry.abstract.Document.CreateDataForName<EmbeddedName>[],
         operation?: foundry.abstract.Document.Database.CreateOperationForName<EmbeddedName>,
     ) {
         // Pre create actions
@@ -505,6 +500,7 @@ export class CosmereActor<
                 'modifyTokenAttribute',
                 { attribute, value, isDelta, isBar },
                 updates,
+                this as unknown as Actor.Implementation,
             );
             return allowed !== false ? (await this.update(updates))! : this;
         } else {
@@ -515,7 +511,7 @@ export class CosmereActor<
     public override toggleStatusEffect(
         statusId: string,
         options?: Actor.ToggleStatusEffectOptions,
-    ): Promise<ActiveEffect.Implementation | boolean | undefined> {
+    ): Promise<ActiveEffect.Stored | boolean | undefined> {
         // Check if actor is immune to status effect
         if (
             statusId in this.system.immunities.condition &&
@@ -864,7 +860,7 @@ export class CosmereActor<
         await ChatMessage.create({
             author: game.user.id,
             speaker: ChatMessage.getSpeaker({
-                actor: this,
+                actor: this as Actor.Stored,
             }),
             flags,
             rolls,
@@ -983,7 +979,7 @@ export class CosmereActor<
             const messageConfig = {
                 author: game.user.id,
                 speaker: ChatMessage.getSpeaker({
-                    actor: this,
+                    actor: this as Actor.Stored,
                 }),
                 flags: {} as Record<string, unknown>,
             };
@@ -1081,7 +1077,7 @@ export class CosmereActor<
                     speaker:
                         options.speaker ??
                         ChatMessage.getSpeaker({
-                            actor: this,
+                            actor: this as Actor.Stored,
                         }),
                     flags: {},
                 },
@@ -1435,18 +1431,18 @@ export class CosmereActor<
         } as const satisfies EnricherData<SubType>;
     }
 
-    public *allApplicableEffects() {
+    public *allApplicableEffects(): Generator<ActiveEffect.Stored, void, void> {
         for (const effect of this.effects) {
             yield effect;
         }
-        if (CONFIG.ActiveEffect.legacyTransferral) return;
         for (const item of this.items) {
             for (const effect of item.effects) {
                 if (effect.transfer) yield effect;
             }
 
             for (const effect of item.nestedEffects) {
-                if (effect.transfer) yield effect;
+                if (effect.transfer)
+                    yield effect as unknown as ActiveEffect.Stored;
             }
         }
     }
@@ -1584,10 +1580,7 @@ export class CosmereActor<
     public hasExpertise(
         ...args: [Expertise] | [ExpertiseType, string]
     ): boolean {
-        return containsExpertise(
-            this.system.expertises as unknown as Collection<Expertise>,
-            ...args,
-        );
+        return containsExpertise(this.system.expertises, ...args); // TEMP: Workaround
     }
 
     /**
@@ -1637,6 +1630,13 @@ export class CosmereActor<
 }
 
 declare module '@league-of-foundry-developers/foundry-vtt-types/configuration' {
+    interface SystemConfig {
+        Actor: {
+            moduleSubtype: 'ignore';
+            moduleSubType: 'ignore';
+        };
+    }
+
     interface DocumentClassConfig {
         Actor: typeof CosmereActor;
     }

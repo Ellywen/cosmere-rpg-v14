@@ -172,7 +172,7 @@ async function transformCRUDRequest(
             return inRequest;
         }
     } else {
-        await queueRequestFor(hierarchy.host.uuid);
+        await queueRequestFor(hierarchy.host.uuid!);
 
         const update = resolveUpdate(inRequest, hierarchy);
 
@@ -252,8 +252,9 @@ async function getCRUDRequestTargets(
             .instance) as AnyEmbeddedCollection;
 
     if (isCreateRequest(request)) {
-        const cls = CONFIG[request.type]?.documentClass as
-            Document.Constructable.AnyConstructor | undefined;
+        const cls = CONFIG[request.type]?.documentClass as unknown as
+            | Document.Constructable.AnyConstructor
+            | undefined;
         if (!cls) return [];
 
         return request.operation.data
@@ -484,7 +485,7 @@ function transformRequestCommon<
             },
         },
         { inplace: false },
-    ) as DocumentSocketRequest<DatabaseAction>;
+    ) as unknown as DocumentSocketRequest<DatabaseAction>;
 }
 
 /* --- Transforms - Response --- */
@@ -552,8 +553,10 @@ function transformCreateUpdateResponse(
                 .reverse()
                 .reduce(
                     (acc, { documentName, id }, index, self) => {
-                        const cls = CONFIG[documentName]?.documentClass as
-                            Document.Constructable.AnyConstructor | undefined;
+                        const cls = CONFIG[documentName]
+                            ?.documentClass as unknown as
+                            | Document.Constructable.AnyConstructor
+                            | undefined;
                         if (!cls)
                             throw new Error(
                                 `Unable to find document class for document type ${documentName}`,
@@ -620,7 +623,7 @@ function transformCreateUpdateResponse(
         if (targetIds)
             result = result.filter((doc) =>
                 targetIds.includes(
-                    foundry.utils.getProperty(doc, '_id') as string,
+                    foundry.utils.getProperty(doc as object, '_id') as string,
                 ),
             );
     }
@@ -707,7 +710,7 @@ function transformAdventureResponse(
 
     return foundry.utils.mergeObject(inResponse, {
         result,
-    }) as SocketResponse;
+    });
 }
 
 /* --- Helpers --- */
@@ -742,7 +745,7 @@ export function toServerViewObject(
             : documentType!;
 
     const cls = CONFIG[documentType]
-        ?.documentClass as Document.Constructable.AnyConstructor;
+        ?.documentClass as unknown as Document.Constructable.AnyConstructor;
 
     // Handle system embedded collections
     if (hasSystemEmbeddedCollections(cls)) {
@@ -808,6 +811,19 @@ export function toServerViewObject(
                 collectionName,
             ) as AnyObject[] | undefined;
             if (!collectionData) return;
+
+            // Single embedded documents (e.g. a Token's ActorDelta)
+            if (foundry.utils.getType(collectionData) === 'Object') {
+                foundry.utils.setProperty(
+                    obj,
+                    collectionName,
+                    toServerViewObject(
+                        collectionData as unknown as AnyMutableObject,
+                        embeddedName as foundry.abstract.Document.Type,
+                    ),
+                );
+                return;
+            }
 
             collectionData = ensureArray(collectionData);
             if (!collectionData) {
@@ -916,6 +932,19 @@ export function toClientViewObject(
             );
             if (!collectionData) return;
 
+            // Single embedded documents (e.g. a Token's ActorDelta)
+            if (foundry.utils.getType(collectionData) === 'Object') {
+                foundry.utils.setProperty(
+                    data,
+                    collectionName,
+                    toClientViewObject(
+                        collectionData as AnyMutableObject,
+                        embeddedName,
+                    ),
+                );
+                return;
+            }
+
             collectionData = ensureArray(collectionData);
             if (!collectionData) {
                 console.warn(
@@ -944,7 +973,9 @@ export function toClientViewObject(
     }
 
     return toDocument
-        ? new (cls as Document.Constructable.AnyConstructor)(data, { parent })
+        ? new (cls as unknown as Document.Constructable.AnyConstructor)(data, {
+              parent,
+          })
         : data;
 }
 

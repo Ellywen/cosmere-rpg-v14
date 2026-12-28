@@ -256,9 +256,7 @@ function getValidSkills(actor: CosmereActor): string[] {
     return Object.values(CONFIG.COSMERE.attributeGroups)
         .filter((group) => attributeGroups.includes(group.key))
         .flatMap((group) => group.attributes)
-        .flatMap(
-            (attrId) => CONFIG.COSMERE.attributes[attrId].skills,
-        );
+        .flatMap((attrId) => CONFIG.COSMERE.attributes[attrId].skills);
 }
 
 /**
@@ -380,6 +378,7 @@ function deselectExpertise(actor: CosmereActor, compositeId: Expertise) {
     return actor.update({
         [`flags.${SYSTEM_ID}.${FLAGS.EXPERTISES_SELECTED}`]: updatedExpertises,
         // gotta manually construct the key since it is undefined for some reason
-        [`system.expertises.-=${type}:${id}`]: {},
+        [`system.expertises.${type}:${id}`]:
+            new foundry.data.operators.ForcedDeletion(),
     });
 }

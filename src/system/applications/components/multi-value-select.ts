@@ -169,27 +169,22 @@ export class MultiValueSelectComponent extends HandlebarsApplicationComponent<
         params.options ??= [];
 
         // Prepare options
-        let options =
-            foundry.utils.getType(params.options) === 'function'
-                ? (params.options as () => string[] | Record<string, string>)()
+        const available =
+            typeof params.options === 'function'
+                ? params.options()
                 : params.options;
-
-        options =
-            foundry.utils.getType(options) === 'Object'
-                ? (foundry.utils.deepClone(options))
-                : (options as string[]).reduce(
-                      (acc, key) => ({ ...acc, [key]: key }),
-                      {} as Record<string, string>,
-                  );
+        const options: Record<string, string> = Array.isArray(available)
+            ? Object.fromEntries(available.map((key) => [key, key]))
+            : foundry.utils.deepClone(available);
 
         // Prepare selected
         const selected = this._value.map((key) => ({
             key,
-            label: (options as Record<string, string>)[key],
+            label: options[key],
         }));
 
         // Remove selected from options
-        this._value.forEach((key) => delete (options as Record<string, string>)[key]);
+        this._value.forEach((key) => delete options[key]);
 
         return Promise.resolve({
             selected,
