@@ -70,18 +70,16 @@ export class EditNodePrerequisiteDialog extends ComponentHandlebarsApplicationMi
         node: TalentTree.TalentNode,
         data: TalentTree.Node.Prerequisite,
     ) {
-        // Clone data
-        data = foundry.utils.deepClone(data);
-
-        if (data.type === TalentTree.Node.Prerequisite.Type.Talent) {
-            data.talents = new RecordCollection(
-                Array.from(data.talents.entries()),
-            );
-        } else if (data.type === TalentTree.Node.Prerequisite.Type.Goal) {
-            data.goals = new RecordCollection(Array.from(data.goals.entries()));
+        // A cloned prerequisite needs an independent, editable collection
+        // for every item-list type supported by the 3.2 editor.
+        const dialog = new this(tree, node, foundry.utils.deepClone(data));
+        const items = this.getItemList(data);
+        const key = dialog.itemListVarname;
+        if (key && items) {
+            Object.assign(dialog.data, {
+                [key]: new RecordCollection(Array.from(items.entries())),
+            });
         }
-
-        const dialog = new this(tree, node, data);
         await dialog.render(true);
     }
 
@@ -123,8 +121,8 @@ export class EditNodePrerequisiteDialog extends ComponentHandlebarsApplicationMi
                 ...removedItems.reduce(
                     (acc, id) => ({
                         ...acc,
-                        [`system.nodes.${this.node.id}.prerequisites.${this.data.id}.${itemListName}.-=${id}`]:
-                            null,
+                        [`system.nodes.${this.node.id}.prerequisites.${this.data.id}.${itemListName}.${id}`]:
+                            new foundry.data.operators.ForcedDeletion(),
                     }),
                     {},
                 ),

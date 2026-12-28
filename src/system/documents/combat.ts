@@ -46,7 +46,7 @@ export class CosmereCombat extends Combat {
         return combat;
     }
 
-    override setupTurns(): CosmereCombatant[] {
+    override setupTurns(): Combatant.Stored[] {
         this.turns ??= [];
 
         const turns = Array.from(this.combatants)
@@ -82,7 +82,7 @@ export class CosmereCombat extends Combat {
         this.previous ??= this.current;
 
         // Assign turns
-        this.turns = turns;
+        this.turns = turns as unknown as Combatant.Stored[];
 
         // Return the array of prepared turns
         return this.turns;

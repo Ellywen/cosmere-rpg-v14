@@ -2,15 +2,58 @@
 Welcome to the Foundry VTT Cosmere Roleplaying Game System! This community project provides the core system for running 
 the Cosmere Roleplaying Game within Foundry VTT.
 
-## Installation Instructions
-The latest stable release of the system can be installed from the system browser in Foundry VTT by searching for "Cosmere Roleplaying Game".  
-Alternatively, you can install it manually by following these instructions:
+## Local Foundry v14 test build
 
-**Manual installation**
-1. In Foundry VTT, go to **Game Systems** > **Install System**.
-2. Paste the following URL in the **Manifest URL** field:  
-   `https://raw.githubusercontent.com/Ellywen/cosmere-rpg-v14/main/src/system.json`
-3. Click **Install**.
+This is an experimental v14-only port of system 3.2.0. It keeps the original
+system ID, compendium paths, actor visibility options, and multiple talent
+prerequisites. The manifest omits the remote update and download fields to
+prevent the official v13 ZIP from replacing this build. The upstream system
+browser entry and this branch's source manifest cannot install the local port.
+
+### Build from this checkout
+
+Use Node.js 24 and npm. Run these commands from the repository root in a
+clean checkout.
+
+```sh
+npm ci --ignore-scripts
+npm run build:v14
+```
+
+The build checks TypeScript, runs isolated tests against simulated Foundry
+APIs, compiles the system and compendiums, and checks the output manifest.
+The optional private Docker world seed is unnecessary for this build.
+Use `npm run check:v14` to repeat just the type and unit checks. The separate
+Playwright suite requires a licensed Foundry instance and the test world.
+
+### Install and test locally
+
+1. Back up your existing system and worlds. Use a separate Foundry v14 user data
+   directory for testing. Both versions use the ID `cosmere-rpg`.
+2. Stop the test server. Copy the contents of `build/` into a fresh
+   `Data/systems/cosmere-rpg/` under the test user data directory. Check that
+   `system.json`, `index.js`, `packs/`, and `assets/` are directly inside it.
+3. Restart the server. Create an empty world with other modules disabled.
+   A compatibility warning is expected until the port is verified in Foundry.
+4. Check for startup errors, open both starter rules packs, create actors, and
+   compare a limited player's view with the GM view. Add two alternatives to a
+   talent prerequisite, remove one, save and reopen the tree. Check stacked
+   effects, private rolls, applying damage, and a combat round with unlinked
+   tokens. Reopen the world to check persistence.
+5. Next try your modules one at a time, then migrate a **copy** of a world.
+   Keep the original with its v13 installation for rollback. Report issues
+   locally with the Foundry build and console error, keeping world data private.
+
+### Port provenance
+
+Based on [Ellywen 1a400d1](https://github.com/Ellywen/cosmere-rpg-v14/commit/1a400d18b77e00ae0205b316a255be12514f50ed).
+The compatibility code comes from [digitalbias 69f21b0](https://github.com/digitalbias/cosmere-rpg/commit/69f21b03a26faab6c0af2a89b18b248ccaa1c0fa)
+and The Metalworks v14 work relative to their shared ancestor `49ff9d9`.
+The adversary skills dialog includes the visibility fix from
+[The Metalworks 8788dea](https://github.com/the-metalworks/cosmere-rpg/commit/8788dea79).
+This local port includes AI-assisted changes. Keep it separate from upstream
+contributions. Keep the compiled content local and review the included
+licenses before any distribution.
 
 ## Feature requests and bug reports
 If you encounter any bugs or wish to share ideas for new features, please let us know by creating an [Issue](https://github.com/stanavdb/cosmere-rpg/issues). 

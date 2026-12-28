@@ -4,6 +4,7 @@ import {
     InferPersistedType,
 } from '../types';
 import { AnyObject, AnyMutableObject } from '@system/types/utils';
+import { reconstructOperator } from './operators';
 
 export interface CollectionFieldOptions<T = AnyObject>
     extends foundry.data.fields.DataField.Options<AnyObject> {
@@ -31,6 +32,7 @@ export type CollectionFieldSchema<
  * while still having the convenience of a collection.
  */
 export class RecordCollection<T> implements Collection<T> {
+    declare ' __fvtt_types_internal_value': T;
     /**
      * NOTE: Must use `any` here as we need the RecordCollection
      * to be backing record object itself. This ensures its stored
@@ -52,13 +54,13 @@ export class RecordCollection<T> implements Collection<T> {
     }
 
     public find<S extends T>(
-        condition: (e: T, index: number, collection: Collection<T>) => e is S,
+        condition: (e: T, index: number, collection: this) => e is S,
     ): S | undefined;
     public find(
-        condition: (e: T, index: number, collection: Collection<T>) => boolean,
+        condition: (e: T, index: number, collection: this) => boolean,
     ): T | undefined;
     public find(
-        condition: (e: T, index: number, collection: Collection<T>) => boolean,
+        condition: (e: T, index: number, collection: this) => boolean,
     ): T | undefined {
         return Object.entries(this).find(([key, value], index) =>
             condition(
@@ -70,13 +72,13 @@ export class RecordCollection<T> implements Collection<T> {
     }
 
     public filter<S extends T>(
-        condition: (e: T, index: number, collection: Collection<T>) => e is S,
+        condition: (e: T, index: number, collection: this) => e is S,
     ): S[];
     public filter(
-        condition: (e: T, index: number, collection: Collection<T>) => boolean,
+        condition: (e: T, index: number, collection: this) => boolean,
     ): T[];
     public filter(
-        condition: (e: T, index: number, collection: Collection<T>) => boolean,
+        condition: (e: T, index: number, collection: this) => boolean,
     ): T[] {
         return Object.entries(this)
             .filter(([key, value], index) =>
@@ -127,7 +129,7 @@ export class RecordCollection<T> implements Collection<T> {
     }
 
     public map<M>(
-        transformer: (entity: T, index: number, collection: Collection<T>) => M,
+        transformer: (entity: T, index: number, collection: this) => M,
     ): M[] {
         return Object.entries(this).map(([key, value], index) =>
             transformer(
@@ -143,7 +145,7 @@ export class RecordCollection<T> implements Collection<T> {
             accumulator: A,
             value: T,
             index: number,
-            collection: Collection<T>,
+            collection: this,
         ) => A,
         initialValue: A,
     ): A {
@@ -160,13 +162,21 @@ export class RecordCollection<T> implements Collection<T> {
     }
 
     public some(
-        condition: (
-            value: T,
-            index: number,
-            collection: Collection<T>,
-        ) => boolean,
+        condition: (value: T, index: number, collection: this) => boolean,
     ): boolean {
         return Object.entries(this).some(([key, value], index) =>
+            condition(
+                'id' in value ? value : { ...value, _id: key },
+                index,
+                this,
+            ),
+        );
+    }
+
+    public every(
+        condition: (value: T, index: number, collection: this) => boolean,
+    ): boolean {
+        return Object.entries(this).every(([key, value], index) =>
             condition(
                 'id' in value ? value : { ...value, _id: key },
                 index,
@@ -178,6 +188,16 @@ export class RecordCollection<T> implements Collection<T> {
     public set(key: string, value: T): this {
         (this as any)[key] = value;
         return this;
+    }
+
+    public getOrInsert(key: string, defaultValue: T): T {
+        if (!this.has(key)) this.set(key, defaultValue);
+        return this.get(key, { strict: true });
+    }
+
+    public getOrInsertComputed(key: string, callback: (key: string) => T): T {
+        if (!this.has(key)) this.set(key, callback(key));
+        return this.get(key, { strict: true });
     }
 
     public delete(key: string): boolean {
@@ -211,6 +231,13 @@ export class RecordCollection<T> implements Collection<T> {
     }
 
     public forEach(
+        callbackfn: (value: T, index: number) => void,
+        thisArg?: any,
+    ): void {
+        Array.from(this.values()).forEach(callbackfn);
+    }
+
+    public forEachEntry(
         callbackfn: (value: T, key: string, map: this) => void,
         thisArg?: any,
     ): void {
@@ -266,26 +293,39 @@ export class CollectionField<
         super(options, context);
     }
 
-    protected override _cleanType(value: TInitialized, options?: object) {
+    protected override _cleanType(
+        value: TInitialized,
+        options?: object,
+        _state: foundry.data.fields.DataField.UpdateState = {},
+    ) {
+        const source =
+            _state.source && typeof _state.source === 'object'
+                ? (_state.source as Record<string, unknown>)
+                : undefined;
         Array.from(Object.entries(value)).forEach(([key, v]) => {
-            const cleaned = this.model.clean(
-                v,
-                options,
-            ) as TElementFieldAssignment;
+            // Reconstruct serialized DataFieldOperators (e.g. ForcedDeletion
+            // received from the server as part of an update diff)
+            v = reconstructOperator(value, key, v) as typeof v;
 
-            if (key.startsWith('-=')) {
-                (value as Record<string, TElementFieldAssignment | null>)[key] =
-                    null;
-            } else {
-                // Determine the key
-                const prevKey = key;
-                key = this.getItemKey(cleaned) ?? key;
+            // Leave deletion/replacement operators untouched
+            if (
+                key.startsWith('-=') ||
+                v instanceof foundry.data.operators.DataFieldOperator
+            )
+                return;
 
-                if (key !== prevKey) delete value[prevKey];
+            const cleaned = this.model.clean(v, options, {
+                ..._state,
+                source: source?.[key],
+            }) as TElementFieldAssignment;
 
-                (value as Record<string, TElementFieldAssignment>)[key] =
-                    cleaned;
-            }
+            // Determine the key
+            const prevKey = key;
+            key = this.getItemKey(cleaned) ?? key;
+
+            if (key !== prevKey) delete value[prevKey];
+
+            (value as Record<string, TElementFieldAssignment>)[key] = cleaned;
         });
 
         return value;
@@ -329,12 +369,13 @@ export class CollectionField<
         > = {};
         Object.entries(value).forEach(([id, v]) => {
             if (id.startsWith('-=') && v === null) return; // Skip deletions
+            if (v instanceof foundry.data.operators.DataFieldOperator) return;
 
             const error = this.model.validate(
                 v,
                 options,
             ) as foundry.data.validation.DataModelValidationFailure | null;
-            if (error) {
+            if (error?.unresolved) {
                 errors[id] = error;
             }
         });
@@ -378,53 +419,120 @@ export class CollectionField<
         return result;
     }
 
-    public override _addTypes(
-        source?: Record<string, AnyObject>,
-        changes?: Record<string, AnyMutableObject>,
-    ) {
-        if (!source || !changes) return super._addTypes(source, changes);
-
-        Object.entries(changes).forEach(([k, v]) => {
-            // @ts-expect-error foundry-vtt-types seem to be wrong here, _addTypes aren't used in a protected way within Foundry itself
-            this.model._addTypes(source[k], v);
-        });
-    }
-
     public _updateDiff(
-        source: AnyMutableObject,
         key: string,
-        value: Record<string, AnyMutableObject>,
-        difference: AnyMutableObject,
-        options?: foundry.abstract.DataModel.UpdateOptions,
+        value: Record<string, unknown> | null | undefined,
+        options: foundry.abstract.DataModel.UpdateOptions,
+        state: {
+            source: AnyMutableObject;
+            diff: AnyMutableObject;
+            model?: foundry.abstract.DataModel.Any;
+            failure?: foundry.data.validation.DataModelValidationFailure;
+        },
     ) {
-        const current = source[key] as Record<string, AnyMutableObject>;
-        if (!current)
-            return super._updateDiff(source, key, value, difference, options);
+        const { DataFieldOperator, ForcedDeletion, ForcedReplacement } =
+            foundry.data.operators;
 
-        const schemaDiff: AnyMutableObject = (difference[key] = {});
+        // * -> null, or operators applied to the whole collection (e.g. _del, _replace())
+        if (!value || value instanceof DataFieldOperator)
+            return super._updateDiff(key, value as never, options, state);
+
+        // * -> {}
+        const source = ((state.source[key] as
+            | Record<string, unknown>
+            | undefined) ??= {});
+        const diff: AnyMutableObject = {};
+        const failure =
+            new foundry.data.validation.DataModelValidationFailure();
+        const fieldState = { ...state, source, diff, failure };
+
         Object.entries(value).forEach(([k, v]) => {
             let name = k;
-            const specialKey = foundry.utils.isDeletionKey(k);
-            if (specialKey) name = k.slice(2);
+            let update = v;
 
-            if (specialKey) {
-                if (k.startsWith('-')) {
-                    if (v !== null)
-                        throw new Error(
-                            'Removing a key using the -= deletion syntax requires the value of that deletion key to be null, for example {-=key: null}',
-                        );
-                    if (name in current) {
-                        schemaDiff[k] = v;
-                        delete current[name];
-                    }
-                } else if (k.startsWith('=')) {
-                    schemaDiff[k] = current[name] =
-                        foundry.utils.applySpecialKeys(v);
+            // Backwards compatibility for legacy special keys
+            if (k.startsWith('-=')) {
+                name = k.slice(2);
+                update = new ForcedDeletion();
+            } else if (k.startsWith('==')) {
+                name = k.slice(2);
+                update = ForcedReplacement.create(v as AnyObject);
+            }
+
+            // Deletions are kept in the diff, but removed from source
+            if (update instanceof ForcedDeletion) {
+                if (name in source) {
+                    diff[name] = update;
+                    delete source[name];
                 }
                 return;
             }
 
-            this.model._updateDiff(current, name, v, schemaDiff, options);
+            (
+                this.model as unknown as {
+                    _updateDiff: (
+                        k: string,
+                        v: unknown,
+                        o: typeof options,
+                        s: typeof fieldState,
+                    ) => void;
+                }
+            )._updateDiff(name, update, options, fieldState);
+        });
+
+        // Record failure
+        if (failure.unresolved) {
+            if (state.failure) {
+                (state.failure.fields as Record<string, unknown>)[key] =
+                    failure;
+                state.failure.unresolved = true;
+            }
+            return;
+        }
+
+        if (foundry.utils.isEmpty(diff)) return;
+
+        // Assign results to diff and source
+        state.diff[key] = diff;
+        state.source[key] = source;
+    }
+
+    public override _updateCommit(
+        source: AnyMutableObject,
+        key: string,
+        value: unknown,
+        diff: unknown,
+        options: foundry.abstract.DataModel.UpdateOptions,
+    ) {
+        const s = source[key] as AnyMutableObject | undefined;
+
+        // * -> undefined, * -> null, undefined -> *, null -> *
+        if (!s || !value || Object.isSealed(s)) {
+            source[key] = value;
+            return;
+        }
+
+        const v = value as AnyMutableObject;
+
+        // Remove keys which no longer exist in the new value
+        Object.keys(s).forEach((k) => {
+            if (!(k in v)) delete s[k];
+        });
+
+        // Update entries which changed in the diff
+        Object.entries((diff as AnyMutableObject) ?? {}).forEach(([k, d]) => {
+            if (d instanceof foundry.data.operators.ForcedDeletion) return;
+            (
+                this.model as unknown as {
+                    _updateCommit: (
+                        s: AnyMutableObject,
+                        k: string,
+                        v: unknown,
+                        d: unknown,
+                        o: typeof options,
+                    ) => void;
+                }
+            )._updateCommit(s, k, v[k], d, options);
         });
     }
 
@@ -462,7 +570,7 @@ export class CollectionField<
         const result = Array.from(value.entries()).reduce(
             (acc, [id, v]) => ({
                 ...acc,
-                [id]: this.model.toObject(v) as unknown,
+                [id]: this.model.toObject(v),
             }),
             {},
         );

@@ -59,8 +59,8 @@ export function SystemEmbeddedCollectionsMixin<
 
             const base = this.baseDocument;
             if (!base.hasOwnProperty('__schema')) {
-                const schema = new foundry.data.fields.SchemaField(
-                    this.defineSchema(),
+                const schema = new foundry.data.fields.DataModelSchemaField(
+                    this,
                 );
                 Object.defineProperty(base, '__schema', {
                     value: schema,
@@ -166,8 +166,8 @@ export function adventureMixin(
 
             const base = this.baseDocument;
             if (!base.hasOwnProperty('__schema')) {
-                const schema = new foundry.data.fields.SchemaField(
-                    this.defineSchema(),
+                const schema = new foundry.data.fields.DataModelSchemaField(
+                    this,
                 );
                 Object.defineProperty(base, '__schema', {
                     value: schema,
@@ -207,7 +207,7 @@ class PseudoEmbeddedCollectionField<
             )?._applied ?? ([] as foundry.data.fields.DataField.Any[]);
         if (applied.includes(this)) return value as unknown as Return;
         else
-            return super.apply(fn, value, {
+            return super.apply(fn as keyof this, value, {
                 ...options,
                 _applied: [...applied, this],
             } as Options);

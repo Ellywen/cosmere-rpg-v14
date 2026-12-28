@@ -242,8 +242,8 @@ export class ActorEquipmentListComponent extends ActorItemListComponent {
 
         // Ensure all items have an expand state record
         physicalItems.forEach((item) => {
-            if (!((item.id!) in this.itemState)) {
-                this.itemState[item.id!] = {
+            if (!(item.id in this.itemState)) {
+                this.itemState[item.id] = {
                     expanded: false,
                 };
             }
@@ -378,7 +378,7 @@ export class ActorEquipmentListComponent extends ActorItemListComponent {
                                 // Remove the item
                                 void this.application.actor.deleteEmbeddedDocuments(
                                     'Item',
-                                    [item.id!],
+                                    [item.id],
                                 );
                             },
                         },

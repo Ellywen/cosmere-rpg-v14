@@ -448,7 +448,8 @@ export class CosmereChatMessage<
             {
                 title,
                 img: injury.img,
-                description: injury.text,
+                description:
+                    injury.type === 'text' ? injury.description : injury.name,
                 formula: injuryRoll?.formula,
                 total: injuryRoll?.total,
                 tooltip: await injuryRoll?.getTooltip(),
@@ -799,7 +800,9 @@ export class CosmereChatMessage<
     private static toggleModifiers({ releaseAll = false }) {
         document.querySelectorAll('.chat-sidebar > ol').forEach((chatlog) => {
             const chatlogHTML = chatlog as HTMLElement;
-            for (const key of Object.values(KeyboardManager.MODIFIER_KEYS)) {
+            for (const key of Object.values(
+                foundry.helpers.interaction.KeyboardManager.MODIFIER_KEYS,
+            )) {
                 if (game.keyboard.isModifierActive(key) && !releaseAll)
                     chatlogHTML.dataset[`modifier${key}`] = '';
                 else delete chatlogHTML.dataset[`modifier${key}`];

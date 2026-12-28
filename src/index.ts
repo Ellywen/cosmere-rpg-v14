@@ -75,7 +75,7 @@ Hooks.once('init', async () => {
     CONFIG.Item.documentClass = documents.CosmereItem;
 
     CONFIG.Combat.documentClass = documents.CosmereCombat;
-    CONFIG.ui.combat = applications.combat.CosmereCombatTracker;
+    CONFIG.ui.combat = applications.combat.CosmereCombatTracker as any;
 
     // NOTE: Disabled for now as v12 doesn't permit users to update the system of combatants they own
     // (CONFIG.Combatant as AnyMutableObject).dataModels =
@@ -84,11 +84,10 @@ Hooks.once('init', async () => {
 
     CONFIG.Token.documentClass = documents.CosmereTokenDocument;
 
-    (CONFIG.ActiveEffect as AnyMutableObject).dataModels =
+    (CONFIG.ActiveEffect as unknown as AnyMutableObject).dataModels =
         dataModels.activeEffect.config;
     CONFIG.ActiveEffect.documentClass =
         documents.CosmereActiveEffect as typeof ActiveEffect as any;
-    CONFIG.ActiveEffect.legacyTransferral = false;
 
     Roll.TOOLTIP_TEMPLATE = `${TEMPLATES.DIRECTORY}${TEMPLATES.CHAT_ROLL_TOOLTIP}`;
 
@@ -101,7 +100,10 @@ Hooks.once('init', async () => {
     // Configure the starter rules
     registerStarterRulesConfig();
 
-    Actors.unregisterSheet('core', foundry.appv1.sheets.ActorSheet);
+    foundry.documents.collections.Actors.unregisterSheet(
+        'core',
+        foundry.appv1.sheets.ActorSheet,
+    );
     registerActorSheet(
         ActorType.Character,
         applications.actor.CharacterSheet as any,
@@ -111,7 +113,10 @@ Hooks.once('init', async () => {
         applications.actor.AdversarySheet as any,
     );
 
-    Items.unregisterSheet('core', foundry.appv1.sheets.ItemSheet);
+    foundry.documents.collections.Items.unregisterSheet(
+        'core',
+        foundry.appv1.sheets.ItemSheet,
+    );
     registerItemSheet(
         ItemType.Culture,
         applications.item.CultureItemSheet as any,
@@ -161,10 +166,11 @@ Hooks.once('init', async () => {
 
     CONFIG.Dice.types.push(dice.PlotDie);
     CONFIG.Dice.terms.p = dice.PlotDie;
-    CONFIG.Dice.termTypes[dice.PlotDie.name] = dice.PlotDie;
+    (CONFIG.Dice.termTypes as Record<string, unknown>)[dice.PlotDie.name] =
+        dice.PlotDie;
 
-    CONFIG.Dice.rolls.push(dice.D20Roll);
-    CONFIG.Dice.rolls.push(dice.DamageRoll);
+    CONFIG.Dice.rolls.push(dice.D20Roll as any);
+    CONFIG.Dice.rolls.push(dice.DamageRoll as any);
 
     CONFIG.Canvas.visionModes.sense = new foundry.canvas.perception.VisionMode({
         id: 'sense',
@@ -277,7 +283,7 @@ function registerItemSheet(
     type: ItemType,
     sheet: typeof foundry.applications.api.ApplicationV2,
 ) {
-    Items.registerSheet(SYSTEM_ID, sheet as any, {
+    foundry.documents.collections.Items.registerSheet(SYSTEM_ID, sheet as any, {
         types: [type],
         makeDefault: true,
         label: `TYPES.Item.${type}`,
